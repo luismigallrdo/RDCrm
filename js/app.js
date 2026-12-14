@@ -272,6 +272,11 @@
     if (primero) primero.focus();
   }
 
+  // Pregunta de confirmación dentro de la propia página (sin ventanas del navegador).
+  function confirmar(texto, alAceptar, textoBoton) {
+    formulario({ titulo: 'Confirmar', intro: texto, campos: [], textoGuardar: textoBoton || 'Sí, continuar', alGuardar: function () { setTimeout(alAceptar, 0); } });
+  }
+
   /* ---------- Pantalla: HOY ---------- */
   function itemAviso(a, mostrarCliente) {
     const fechaTxt = a.tipo === 'factura'
@@ -939,10 +944,11 @@
       try {
         const datos = JSON.parse(lector.result);
         if (!datos || !Array.isArray(datos.clientes) || !Array.isArray(datos.usuarios)) throw new Error('formato');
-        if (!confirm('Se sustituirán los datos actuales por los de la copia. ¿Continuar?')) return;
-        normalizar(datos);
-        cambiar('Copia recuperada.', function () { DB = datos; });
-        pintarSelectorUsuario();
+        confirmar('Se sustituirán los datos actuales por los de la copia. ¿Continuar?', function () {
+          normalizar(datos);
+          cambiar('Copia recuperada.', function () { DB = datos; });
+          pintarSelectorUsuario();
+        });
       } catch (e) { mostrarAviso('Ese archivo no es una copia válida del CRM.'); }
     };
     lector.readAsText(archivo);
@@ -951,8 +957,8 @@
   function copiarTexto(texto) {
     const hecho = function () { mostrarAviso('Ruta copiada. Pégala en el Explorador de archivos.'); };
     if (navigator.clipboard && navigator.clipboard.writeText) {
-      navigator.clipboard.writeText(texto).then(hecho, function () { prompt('Copia la ruta:', texto); });
-    } else { prompt('Copia la ruta:', texto); }
+      navigator.clipboard.writeText(texto).then(hecho, function () { mostrarAviso('No se ha podido copiar. Ruta: ' + texto); });
+    } else { mostrarAviso('Ruta: ' + texto); }
   }
 
   /* ---------- Eventos ---------- */
@@ -971,20 +977,20 @@
       case 'nuevo-cliente': formCliente(null); break;
       case 'editar-cliente': formCliente(c); break;
       case 'borrar-cliente':
-        if (confirm('¿Eliminar a «' + c.nombre + '» y todos sus datos?')) {
+        confirmar('¿Eliminar a «' + c.nombre + '» y todos sus datos?', function () {
           cambiar('Cliente eliminado.', function () {
             DB.clientes = DB.clientes.filter(function (x) { return x.id !== c.id; });
             DB.tareas = DB.tareas.filter(function (t) { return t.clienteId !== c.id; });
           });
           location.hash = '#/clientes';
-        }
+        }, 'Eliminar');
         break;
       case 'nueva-actividad': formActividad(c); break;
       case 'borrar-actividad': cambiar('Actividad eliminada.', function () { c.actividad = c.actividad.filter(function (x) { return x.id !== id; }); }); break;
       case 'nuevo-modelo': formModelo(c); break;
       case 'borrar-modelo': {
         const m = c.modelos[Number(id)];
-        if (m && confirm('¿Quitar el modelo ' + m.codigo + ' de este cliente?')) cambiar('Modelo quitado.', function () { c.modelos.splice(Number(id), 1); });
+        if (m) confirmar('¿Quitar el modelo ' + m.codigo + ' de este cliente?', function () { cambiar('Modelo quitado.', function () { c.modelos.splice(c.modelos.indexOf(m), 1); }); }, 'Quitar');
         break;
       }
       case 'editar-control':
@@ -1011,7 +1017,7 @@
       case 'copiar-ruta': copiarTexto(el.dataset.ruta); break;
       case 'nueva-factura': formFactura(c, null); break;
       case 'editar-factura': formFactura(c, buscar(c.facturas)); break;
-      case 'borrar-factura': if (confirm('¿Eliminar esta factura?')) cambiar('Factura eliminada.', function () { c.facturas = c.facturas.filter(function (x) { return x.id !== id; }); }); break;
+      case 'borrar-factura': confirmar('¿Eliminar esta factura?', function () { cambiar('Factura eliminada.', function () { c.facturas = c.facturas.filter(function (x) { return x.id !== id; }); }); }, 'Eliminar'); break;
       case 'nueva-tarea': formTarea(null, el.dataset.c); break;
       case 'editar-tarea': formTarea(buscar(DB.tareas)); break;
       case 'borrar-tarea': cambiar('Tarea eliminada.', function () { DB.tareas = DB.tareas.filter(function (x) { return x.id !== id; }); }); break;
@@ -1029,13 +1035,13 @@
         const n = DB.clientes.filter(function (x) { return x.responsableId === id; }).length;
         if (n) { mostrarAviso(u.nombre + ' es responsable de ' + n + ' clientes. Cámbialos de responsable antes de eliminarle.'); break; }
         if (DB.usuarios.length <= 1) { mostrarAviso('Tiene que haber al menos una persona en el equipo.'); break; }
-        if (confirm('¿Eliminar a ' + u.nombre + ' del equipo?')) {
+        confirmar('¿Eliminar a ' + u.nombre + ' del equipo?', function () {
           cambiar('Persona eliminada.', function () {
             DB.usuarios = DB.usuarios.filter(function (x) { return x.id !== id; });
             if (DB.usuarioActual === id) DB.usuarioActual = DB.usuarios[0].id;
           });
           pintarSelectorUsuario();
-        }
+        }, 'Eliminar');
         break;
       }
       case 'guardar-ajustes':
@@ -1046,10 +1052,10 @@
         break;
       case 'exportar': exportar(); break;
       case 'restablecer':
-        if (confirm('Se borrarán todos los cambios y volverán los 5 clientes de ejemplo. ¿Continuar?')) {
+        confirmar('Se borrarán todos los cambios y volverán los 5 clientes de ejemplo. ¿Continuar?', function () {
           cambiar('Datos de ejemplo restablecidos.', function () { DB = Datos.datosEjemplo(); });
           pintarSelectorUsuario();
-        }
+        }, 'Restablecer');
         break;
     }
   });

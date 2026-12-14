@@ -1,5 +1,6 @@
 /* CRM RD Asesores · estilos basados en la imagen de rdasesores.com */
 :root {
+  color-scheme: light;
   --azul: #47859F;
   --azul-oscuro: #346a80;
   --azul-claro: #e8f1f5;
